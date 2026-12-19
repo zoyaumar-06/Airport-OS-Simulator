@@ -92,7 +92,9 @@ struct AutoScheduler : IScheduler {
     std::string takeNote() override { std::string n; n.swap(note); return n; }
 
     int pick(const Queue& q, const View& v) override {
-        if (v.kernel && v.kernel->now >= nextEval) evaluate(q, *v.kernel);
+        // Re-check when due, or when the clock went back (a reset or a new workload).
+        if (v.kernel && (v.kernel->now >= nextEval || v.kernel->now < nextEval - EVERY))
+            evaluate(q, *v.kernel);
         if (!active) active = std::make_unique<Guarded>(makeBaseScheduler(current));
         return active->pick(q, v);
     }

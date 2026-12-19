@@ -100,6 +100,7 @@ std::string Shell::exec(const std::string& line) {
         for (auto n : {"fcfs", "sjf", "rr", "priority", "ai", "auto"}) {
             Stats t; auto sc = makeScheduler(n);
             for (int i = 0; i < runs; i++) {    // seeds never used in training
+                sc = makeScheduler(n);          // fresh scheduler per run (auto and RR keep state)
                 Kernel q; q.workload = makeWorkload(900000 + i, cm); q.sched = sc.get(); q.logging = false;
                 while (!q.finished()) q.tick();
                 Stats s = statsOf(q);
