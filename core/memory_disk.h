@@ -45,8 +45,8 @@ struct Memory {                               // variable partitions, in KB
     int fragmentation() const { int f = freeKB(); return f ? 100 - 100 * largest() / f : 0; }
 };
 
-// Total head movement to serve the requests; the head starts by moving upwards.
-inline int headMovement(const std::string& alg, int head, std::vector<int> req, int last = 199) {
+// Cylinders the head visits, in order, after leaving `head` (it starts by moving upwards).
+inline std::vector<int> headPath(const std::string& alg, int head, std::vector<int> req, int last = 199) {
     std::vector<int> path;
     if (alg == "FCFS") path = req;
     else {
@@ -59,6 +59,11 @@ inline int headMovement(const std::string& alg, int head, std::vector<int> req, 
         if (alg != "C-SCAN") std::reverse(low.begin(), low.end());
         path.insert(path.end(), low.begin(), low.end());
     }
+    return path;
+}
+// Total head movement to serve the requests.
+inline int headMovement(const std::string& alg, int head, std::vector<int> req, int last = 199) {
+    std::vector<int> path = headPath(alg, head, std::move(req), last);
     int total = 0;
     for (int c : path) { total += std::abs(c - head); head = c; }
     return total;

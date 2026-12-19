@@ -26,7 +26,9 @@ class Shell {
     static std::string fmt(const char* f, auto... a) {
         char b[256]; std::snprintf(b, sizeof b, f, a...); return b;
     }
+    int gen = 0;                       // bumped on every load, so a client can tell a new run began
     void load(std::vector<Flight> w, Vec res = {4, 3, 2}) {
+        gen++;
         bool b = k ? k->bankers : true;
         std::string fit = k ? k->mem.fit : "best";
         k = std::make_unique<ThreadedKernel>(std::move(w));
@@ -46,6 +48,7 @@ public:
     Shell() { load(makeWorkload(seed, mode)); }
     const char* schedName() const { return sched->name(); }
     const IScheduler* scheduler() const { return sched.get(); }
+    int generation() const { return gen; }
     unsigned workloadSeed() const { return seed; }
     Mode workloadMode() const { return mode; }
     std::string exec(const std::string& line);

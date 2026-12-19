@@ -20,8 +20,9 @@ public:
     int forced = -1;                             // used only when creating training data
     int busyTicks = 0;
     std::deque<std::string> log;
+    size_t logCount = 0;                         // lines ever written; gives each line a sequence number
 
-    std::vector<Flight> workload;                // sorted by arrival tick
+    std::vector<Flight> workload;               // sorted by arrival tick
     size_t nextIdx = 0;                          // how many of them were already taken
 
     virtual ~Kernel() = default;

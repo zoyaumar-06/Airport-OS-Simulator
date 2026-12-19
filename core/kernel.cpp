@@ -3,6 +3,7 @@
 void Kernel::say(const std::string& s) {
     if (!logging) return;
     log.push_back("[" + std::to_string(now) + "] " + s);
+    logCount++;
     if (log.size() > 500) log.pop_front();
 }
 Queue Kernel::readyQueue() const {
