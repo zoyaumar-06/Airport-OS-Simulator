@@ -16,6 +16,10 @@ Settings carry over between demos, so run `banker on`, `sched priority` and `agi
 | **Auto scheduler** | `reset 7 rush`, `sched auto`, `run 40` | The log shows `AUTO: keeping/switched to ... (reason; cost ...)` every 10 ticks |
 | **Workload modes** | `workload rush`, `workload quiet`, `workload mixed`, `compare 1000 rush` | Dense, sparse or wave traffic. Same seed gives the same flights |
 
+In the web page, the **Demos** tab runs the deadlock, starvation, aging, preemption and mutex demos with one click.
+**Present** shows one important event at a time with an explanation. "Hold this explanation" freezes the card, not the simulation.
+Click a plane to inspect its process. Space plays or pauses.
+
 ## Results (measured with `compare 1000`, workloads never used in training)
 
 mixed traffic:
