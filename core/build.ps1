@@ -3,7 +3,7 @@
 #   .\build.ps1 train      also regenerates the AI model (gendata + train.py), then rebuilds
 $env:Path = "D:\msys64\ucrt64\bin;$env:Path"
 Set-Location $PSScriptRoot
-$flags = "-std=c++20", "-O2", "-pthread", "-Wall", "-Wextra"
+$flags = "-std=c++20", "-O2", "-pthread", "-Wall", "-Wextra", "-static"   # static: the exe needs no g++ DLLs on PATH
 
 function Build($out, $srcs, $libs = @()) {
     g++ @flags @srcs -o $out @libs
