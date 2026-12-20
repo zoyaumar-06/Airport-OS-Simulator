@@ -109,8 +109,24 @@ static std::string stateJson(Shell& sh, long since) {
     }
     field("flights", fl + "]");
     field("runways", "[" + std::to_string(k.runway[0]) + "," + std::to_string(k.runway[1]) + "]");
+    auto& lk = sh.k->locks();                          // whose thread holds each runway mutex right now
+    field("locks", "[" + std::to_string(lk[0]) + "," + std::to_string(lk[1]) + "]");
+
+    auto rs = sh.k->radarStatus();                     // the bounded buffer and its two semaphores
+    std::string sl;
+    for (auto& s : rs.slots) {
+        if (!sl.empty()) sl += ",";
+        if (!s.used) sl += "null";
+        else if (!s.f) sl += "{\"end\":true}";
+        else sl += "{\"type\":" + q(s.f->arrival() ? "ARR" : "DEP") + ",\"cls\":" + q(NAME_CLS[(int)s.f->cls]) +
+                   ",\"arrive\":" + std::to_string(s.f->arrive) + "}";
+    }
+    field("radar", "{\"slots\":[" + sl + "],\"in\":" + std::to_string(rs.in) + ",\"out\":" + std::to_string(rs.out) +
+          ",\"full\":" + std::to_string(rs.full) + ",\"empty\":" + std::to_string(rs.empty) +
+          ",\"producerBlocked\":" + (rs.producerBlocked ? "true" : "false") + "}");
     field("resources", "{\"total\":" + vec(k.rm.total) + ",\"avail\":" + vec(k.rm.avail) +
-          ",\"names\":[\"gate\",\"crew\",\"truck\"]}");
+          ",\"units\":[" + ints(k.rm.unit[0]) + "," + ints(k.rm.unit[1]) + "," + ints(k.rm.unit[2]) +
+          "],\"names\":[\"gate\",\"crew\",\"truck\"]}");
 
     // Banker's verdict for the current allocation: could every flight still finish?
     bool safe = k.rm.unfinished(k.flights, [](const Flight& f) {

@@ -1,10 +1,16 @@
 #pragma once
 #include "flight.h"
+#include <algorithm>
 #include <vector>
 
 struct ResourceManager {
     Vec total{4, 3, 2}, avail{4, 3, 2};     // gates, crews, fuel trucks
-    void setTotal(Vec t) { total = avail = t; }
+    // Which flight has each numbered unit, e.g. unit[GATE][1] = PID at gate 2 (-1 = free).
+    std::array<std::vector<int>, NRES> unit{std::vector<int>(4, -1), std::vector<int>(3, -1), std::vector<int>(2, -1)};
+    void setTotal(Vec t) {
+        total = avail = t;
+        for (int r = 0; r < NRES; r++) unit[r].assign(t[r], -1);
+    }
 
     static bool fits(const Vec& a, const Vec& b) {
         for (int r = 0; r < NRES; r++) if (a[r] > b[r]) return false;
@@ -44,8 +50,12 @@ struct ResourceManager {
             if (int r = f.nextResource(); r >= 0) n[r] = 1;
             return n; });
     }
-    void grant(Flight& f, int r) { avail[r]--; f.held[r]++; }
+    void grant(Flight& f, int r) {                 // hands out the lowest-numbered free unit
+        avail[r]--; f.held[r]++;
+        *std::find(unit[r].begin(), unit[r].end(), -1) = f.pid;
+    }
     void releaseAll(Flight& f) {
         for (int r = 0; r < NRES; r++) { avail[r] += f.held[r]; f.held[r] = 0; }
+        for (auto& u : unit) std::replace(u.begin(), u.end(), f.pid, -1);
     }
 };

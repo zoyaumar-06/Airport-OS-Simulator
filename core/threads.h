@@ -10,15 +10,15 @@
 class Radar {
     static constexpr int N = 8;
     std::array<std::optional<Flight>, N> buf;
-    int in = 0, out = 0;
+    int in = 0, out = 0, count = 0;               // count = items in the buffer now
     // N + 1: the destructor releases `empty` once more to unblock the producer.
     std::counting_semaphore<N + 1> empty{N}, full{0};
     std::mutex m;
-    std::atomic<bool> stop{false};
+    std::atomic<bool> stop{false}, blocked{false};  // blocked = producer is waiting on `empty`
     std::thread producer;
     void put(std::optional<Flight> f) {
-        empty.acquire();
-        { std::lock_guard g(m); buf[in] = std::move(f); in = (in + 1) % N; }
+        if (!empty.try_acquire()) { blocked = true; empty.acquire(); blocked = false; }   // buffer full: wait
+        { std::lock_guard g(m); buf[in] = std::move(f); in = (in + 1) % N; count++; }
         full.release();
     }
 public:
@@ -29,9 +29,19 @@ public:
     std::optional<Flight> get() {
         full.acquire();
         std::optional<Flight> f;
-        { std::lock_guard g(m); f = std::move(buf[out]); out = (out + 1) % N; }
+        { std::lock_guard g(m); f = std::move(buf[out]); out = (out + 1) % N; count--; }
         empty.release();
         return f;
+    }
+    // What the buffer looks like now, for display. A semaphore has no "read value"
+    // call, so `count` mirrors it: full = count, empty = N - count.
+    struct Slot { bool used = false; std::optional<Flight> f; };     // used without a flight = end marker
+    struct Status { std::array<Slot, N> slots; int in, out, full, empty; bool producerBlocked; };
+    Status status() {
+        std::lock_guard g(m);
+        Status s{{}, in, out, count, N - count, blocked};
+        for (int k = 0; k < count; k++) { int i = (out + k) % N; s.slots[i] = {true, buf[i]}; }
+        return s;
     }
     ~Radar() { stop = true; empty.release(); producer.join(); }
 };
@@ -45,6 +55,7 @@ class ThreadedKernel : public Kernel {
     std::condition_variable allDone;
     int running = 0;
     std::array<std::mutex, RUNWAYS> runwayLock;       // the real mutual exclusion
+    std::array<int, RUNWAYS> lockOwner{-1, -1};       // PID whose thread holds each mutex (written by that thread)
     std::unique_ptr<Radar> radar;
     bool eof = false;
 
@@ -56,12 +67,16 @@ class ThreadedKernel : public Kernel {
             if (w->quit) return;
             w->go = false;
             Flight& f = flights[pid];
-            if (f.state == State::Running && !onRunway.owns_lock()) {
-                // try_lock: failing here would mean two flights on one runway
-                onRunway = std::unique_lock(runwayLock[f.runway], std::try_to_lock);
-                if (!onRunway.owns_lock()) violations++;
+            if (--f.remaining == 0) {
+                if (f.state == State::Cleared) {              // touchdown: enter the critical section
+                    // try_lock: failing here would mean two flights on one runway
+                    onRunway = std::unique_lock(runwayLock[f.runway], std::try_to_lock);
+                    if (onRunway.owns_lock()) lockOwner[f.runway] = pid; else violations++;
+                } else if (onRunway.owns_lock()) {            // off the runway: leave it
+                    lockOwner[f.runway] = -1;
+                    onRunway.unlock();
+                }
             }
-            if (--f.remaining == 0 && onRunway.owns_lock()) onRunway.unlock();
             if (--running == 0) allDone.notify_one();
         }
     }
@@ -91,6 +106,9 @@ protected:
     }
 public:
     int violations = 0;                               // must stay 0
+    // For display; safe between ticks, when every flight thread is asleep.
+    const std::array<int, RUNWAYS>& locks() const { return lockOwner; }
+    Radar::Status radarStatus() { return radar->status(); }
     // The radar thread delivers the flights. The kernel also keeps the timetable
     // in `workload`, so a look-ahead copy (auto scheduler) still knows which
     // flights are due later; it never reads from the radar.
