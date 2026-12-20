@@ -45,7 +45,7 @@ export const CONCEPTS: Record<string, Concept> = {
   semaphore: {
     name: "Semaphore (radar buffer)",
     short: "A semaphore controls access to a limited number of slots. The radar thread and the kernel share an 8-slot buffer using two counting semaphores.",
-    more: "Producer-consumer: the radar thread waits on 'empty' before adding a flight, and the kernel waits on 'full' before taking one. The counts are internal to the backend and are not exposed, so they are not drawn here.",
+    more: "Producer-consumer: the radar thread waits on 'empty' before adding a flight, and the kernel waits on 'full' before taking one. A full buffer makes the radar thread sleep until a slot is free. The live counts are in the Resources tab.",
   },
   auto: {
     name: "Auto scheduler",

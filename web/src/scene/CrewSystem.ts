@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import type { Snapshot } from "../types/simulation";
 import type { ActorSystem } from "./ActorSystem";
-import { SlotPool } from "./ActorSystem";
 import { STATIONS, route } from "./layout";
 
 export interface WorkerHandle {
@@ -42,7 +41,7 @@ const turn = (cur: number, target: number, k: number) => {
 
 /** Drives workers and fuel trucks. A worker or truck works only while the backend says the flight HOLDS a crew / truck. */
 export class CrewSystem {
-  crewPool = new SlotPool(3); truckPool = new SlotPool(2);
+  crewOf: number[] = []; truckOf: number[] = [];           // PID served by each crew / truck, straight from the backend
   workers: Worker[] = STATIONS.crewHome.map((h) => new Worker(h.clone()));
   trucks: Truck[] = STATIONS.fuelPark.map((p) => new Truck(p.clone()));
   crewTotal = 3; truckTotal = 2;
@@ -60,11 +59,9 @@ export class CrewSystem {
     const [, crews, trucks] = snap.resources.total;
     if (crews !== this.crewTotal || trucks !== this.truckTotal) {
       this.crewTotal = crews; this.truckTotal = trucks;
-      this.crewPool.resize(Math.min(crews, this.workers.length)); this.truckPool.resize(Math.min(trucks, this.trucks.length));
       this.version++; this.listeners.forEach((f) => f());
     }
-    this.crewPool.sync(snap.flights.filter((f) => f.held[1] > 0).map((f) => f.pid));
-    this.truckPool.sync(snap.flights.filter((f) => f.held[2] > 0).map((f) => f.pid));
+    [, this.crewOf, this.truckOf] = snap.resources.units;
   }
 
   /** Next point to walk toward: along the service path behind the planes, never through them. */
@@ -94,7 +91,7 @@ export class CrewSystem {
   }
 
   private stepWorker(w: Worker, i: number, dt: number, actors: ActorSystem) {
-    const pid = i < this.crewPool.slots.length ? this.crewPool.slots[i] : -1;
+    const pid = this.crewOf[i] ?? -1;
     const plane = pid >= 0 ? actors.actors.get(pid) : undefined;
     w.moving = false; w.t += dt;
     if (!plane) {                                     // not assigned: put the box down and walk home
@@ -133,7 +130,7 @@ export class CrewSystem {
   }
 
   private stepTruck(t: Truck, i: number, dt: number, actors: ActorSystem) {
-    const pid = i < this.truckPool.slots.length ? this.truckPool.slots[i] : -1;
+    const pid = this.truckOf[i] ?? -1;
     const plane = pid >= 0 ? actors.actors.get(pid) : undefined;
     const goal = plane ? plane.pos.clone().add(new THREE.Vector3(5.6, 0, 1)) : t.park;
     goal.y = 0;

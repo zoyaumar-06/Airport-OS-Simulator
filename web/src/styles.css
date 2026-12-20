@@ -159,6 +159,10 @@ small { font-size: 11px; color: var(--muted); }
 .slots { display: flex; gap: 4px; }
 .slot { flex: 1; height: 26px; display: grid; place-items: center; border-radius: 5px; border: 1px dashed #3a4c70; color: var(--muted); font-size: 12px; background: none; padding: 0; }
 .slot.used { border: 1px solid #8f6a16; background: #43340f; color: #ffe08a; font-weight: 600; }
+.slot small { font-size: 10px; margin-right: 4px; opacity: 0.8; color: inherit; } .slot { grid-auto-flow: column; justify-content: center; align-items: center; }
+.slot.filled { border: 1px solid #2f4f86; background: #1a2f57; color: #cfe0ff; height: 34px; grid-auto-flow: row; font-size: 11px; line-height: 1.1; align-content: center; } .slot.filled small { margin: 0; }
+.slot.next { border-color: #fff; }
+.sems { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; } .sems div { display: flex; justify-content: space-between; align-items: center; background: var(--panel2); border-radius: 6px; padding: 4px 10px; } .sems b { font-size: 16px; color: var(--blue); }
 .waiting { color: var(--amber); display: block; margin-top: 3px; }
 .verdict { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 6px; }
 .verdict div { display: flex; flex-direction: column; } .verdict small { color: inherit; opacity: 0.85; }

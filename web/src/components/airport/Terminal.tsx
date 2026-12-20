@@ -2,12 +2,11 @@ import { Label } from "../../scene/Label";
 import { memo } from "react";
 import { GATE_X } from "../../scene/layout";
 import { store } from "../../store/simulationStore";
-import { world } from "../../scene/world";
 
 /** One gate: jet bridge plus a light that is red while the backend says a flight holds this gate. */
 export const Gate = memo(function Gate({ index }: { index: number }) {
   const total = store.useSel((s) => s.snap?.resources.total[0] ?? 4);
-  const pid = store.useSel((s) => (s.snap, world.actors.gates.slots[index] ?? -1));
+  const pid = store.useSel((s) => s.snap?.resources.units[0][index] ?? -1);
   const open = index < total, busy = open && pid >= 0;
   const x = GATE_X[index];
   return (

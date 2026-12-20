@@ -1,8 +1,30 @@
 import { Lock, LockOpen, ShieldAlert, ShieldCheck } from "lucide-react";
 import { command, selectFlight, store } from "../../store/simulationStore";
-import { RES_NAMES } from "../../types/simulation";
+import { RES_NAMES, type Snapshot } from "../../types/simulation";
 
 const LABEL = ["Gates", "Ground crews", "Fuel trucks"];
+
+/** Producer-consumer: the radar thread fills this buffer, the kernel empties it. */
+function RadarBuffer({ radar }: { radar: Snapshot["radar"] }) {
+  return (
+    <>
+      <h3>Semaphores <em>radar buffer</em></h3>
+      <div className="sems">
+        <div><small>full (items ready)</small><b className="num">{radar.full}</b></div>
+        <div><small>empty (free slots)</small><b className="num">{radar.empty}</b></div>
+      </div>
+      <div className="slots">
+        {radar.slots.map((s, i) => (
+          <span key={i} className={`slot ${s ? "filled" : ""} ${radar.full > 0 && i === radar.out ? "next" : ""}`}
+            title={!s ? "Free slot" : s.end ? "End of the timetable" : `${s.type}, ${s.cls.toLowerCase()}, due at tick ${s.arrive}`}>
+            {!s ? "" : s.end ? "end" : <>{s.type}<small>{s.arrive}</small></>}
+          </span>
+        ))}
+      </div>
+      <p className="hint">{radar.producerBlocked ? "Buffer full: the radar thread is waiting on empty." : radar.full ? "The radar thread has finished. The kernel is using up what is left." : "Every flight has been taken from the buffer."} The outlined slot is taken next; the number is its arrival tick.</p>
+    </>
+  );
+}
 
 export function ResourceMonitor() {
   const snap = store.useSel((s) => s.snap);
@@ -12,14 +34,14 @@ export function ResourceMonitor() {
     <>
       <h3>Shared resources</h3>
       {LABEL.map((label, r) => {
-        const holders = snap.flights.filter((f) => f.held[r] > 0), waiting = snap.flights.filter((f) => f.waitingFor === r);
+        const units = snap.resources.units[r], waiting = snap.flights.filter((f) => f.waitingFor === r);
         return (
           <div className="res" key={r}>
             <div className="resHead"><b>{label}</b><span className="num">{total[r] - snap.resources.avail[r]} of {total[r]} in use</span></div>
             <div className="slots">
-              {Array.from({ length: total[r] }, (_, i) => holders[i]
-                ? <button key={i} className="slot used" onClick={() => selectFlight(holders[i].pid)}>F{holders[i].pid}</button>
-                : <span key={i} className="slot">free</span>)}
+              {units.map((pid, i) => pid >= 0
+                ? <button key={i} className="slot used" onClick={() => selectFlight(pid)}><small>{i + 1}</small>F{pid}</button>
+                : <span key={i} className="slot"><small>{i + 1}</small>free</span>)}
             </div>
             {waiting.length > 0 && <small className="waiting">Waiting for a {RES_NAMES[r]}: {waiting.map((f) => `F${f.pid}`).join(", ")}</small>}
           </div>
@@ -36,13 +58,15 @@ export function ResourceMonitor() {
 
       <h3>Runway mutexes</h3>
       <div className="runways">
-        {snap.runways.map((pid, i) => (
-          <div key={i} className={`rw ${pid >= 0 ? "busy" : ""}`}>
-            <small>Runway {i + 1}</small><b>{pid >= 0 ? <Lock size={13} /> : <LockOpen size={13} />} {pid >= 0 ? `F${pid}` : "Free"}</b>
+        {snap.locks.map((owner, i) => (
+          <div key={i} className={`rw ${owner >= 0 ? "busy" : ""}`}>
+            <small>Runway {i + 1}</small><b>{owner >= 0 ? <Lock size={13} /> : <LockOpen size={13} />} {owner >= 0 ? `F${owner}` : "Unlocked"}</b>
+            <span>{owner >= 0 ? "in critical section" : snap.runways[i] >= 0 ? `assigned to F${snap.runways[i]}` : "idle"}</span>
           </div>
         ))}
       </div>
       <p className="hint">Mutual exclusion violations: <b className={snap.stats.violations ? "c-red" : "c-green"}>{snap.stats.violations}</b></p>
+      <RadarBuffer radar={snap.radar} />
     </>
   );
 }

@@ -19,6 +19,7 @@ function explain(f: Flight, dead: boolean): string {
 export function AircraftInspector() {
   const pid = store.useSel((s) => s.selectedPid);
   const f = store.useSel((s) => (s.selectedPid == null ? undefined : s.flightMap.get(s.selectedPid)));
+  const units = store.useSel((s) => s.snap?.resources.units);
   const dead = store.useSel((s) => s.selectedPid != null && !!s.snap?.deadlocked.includes(s.selectedPid));
   if (pid == null) return null;
   return (
@@ -35,7 +36,7 @@ export function AircraftInspector() {
           <dt>Class</dt><dd>{f.cls.toLowerCase()}</dd>
           <dt>Waited</dt><dd>{f.wait} for runway, {f.gateWait} for gate</dd>
           {f.type === "ARR" && <><dt>Fuel</dt><dd className={f.state === "READY" && f.fuel < 8 ? "c-red" : ""}>{f.fuel} ticks</dd></>}
-          <dt>Holds</dt><dd>{RES_NAMES.filter((_, i) => f.held[i]).join(", ") || "nothing"}</dd>
+          <dt>Holds</dt><dd>{RES_NAMES.filter((_, i) => f.held[i]).map((n) => `${n} ${(units?.[RES_NAMES.indexOf(n)].indexOf(f.pid) ?? 0) + 1}`).join(", ") || "nothing"}</dd>
           <dt>Max need</dt><dd>{RES_NAMES.filter((_, i) => f.need[i]).join(", ")}</dd>
           <dt>Memory</dt><dd>{f.recordKB} KB</dd>
         </dl>

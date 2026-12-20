@@ -3,11 +3,10 @@ import { finalOf } from "../store/simulationStore";
 import type { Flight, Snapshot } from "../types/simulation";
 import { DEP_QUEUE, GATE_X, HOLD_SPOTS, RUNWAYS, STAND_Z, STATIONS, route } from "./layout";
 
-/** Fixed number of display slots (stands, hold spots). A flight keeps its slot while it holds the backend resource. */
+/** Parking spots for planes that wait on the taxiway. Display only: gates are numbered by the backend. */
 export class SlotPool {
   slots: number[];
   constructor(n: number) { this.slots = Array(n).fill(-1); }
-  resize(n: number) { if (this.slots.length !== n) this.slots = Array.from({ length: n }, (_, i) => this.slots[i] ?? -1); }
   /** Returns true when membership changed. */
   sync(wanted: number[]): boolean {
     let changed = false;
@@ -43,7 +42,8 @@ const TAXI_SPEED = 44;
 
 export class ActorSystem {
   actors = new Map<number, Actor>();
-  gates = new SlotPool(4); holds = new SlotPool(6); depQ = new SlotPool(6);
+  gates: number[] = [];                                  // PID at each gate, straight from the backend
+  holds = new SlotPool(6); depQ = new SlotPool(6);
   clockT = 0;
   private gen = -1;
   private listeners = new Set<() => void>();
@@ -57,10 +57,10 @@ export class ActorSystem {
     let changed = false;
     if (snap.generation !== this.gen) {
       this.gen = snap.generation; this.actors.clear();
-      this.gates = new SlotPool(4); this.holds = new SlotPool(6); this.depQ = new SlotPool(6);
+      this.holds = new SlotPool(6); this.depQ = new SlotPool(6);
       changed = true;
     }
-    this.gates.resize(Math.min(4, Math.max(snap.resources.total[0], 1)));
+    this.gates = snap.resources.units[0];
     const live = new Set<number>();
     for (const f of snap.flights) {
       live.add(f.pid);
@@ -87,7 +87,6 @@ export class ActorSystem {
       a.exit = { kind, t: 0, runway: a.lastRunway }; a.route = []; a.routeKey = "";
     }
     const fl = snap.flights;
-    this.gates.sync(fl.filter((f) => f.held[0] > 0).map((f) => f.pid));
     this.holds.sync(fl.filter((f) => f.state === "WAITING" && f.held[0] === 0).map((f) => f.pid));
     this.depQ.sync(fl.filter((f) => f.type === "DEP" && (f.state === "READY" || f.state === "CLEARED")).map((f) => f.pid));
     if (changed) this.publish();

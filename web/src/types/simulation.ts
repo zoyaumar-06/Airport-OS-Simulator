@@ -51,7 +51,12 @@ export interface Snapshot {
   auto: { active: boolean; algorithm: string; reason: string };
   flights: Flight[];
   runways: [number, number];
-  resources: { total: ResVec; avail: ResVec; names: string[] };
+  locks: [number, number];   // PID whose thread holds each runway mutex, -1 = unlocked
+  radar: {                   // bounded buffer between the radar thread and the kernel
+    slots: ({ type: "ARR" | "DEP"; cls: FlightClass; arrive: number; end?: undefined } | { end: true } | null)[];
+    in: number; out: number; full: number; empty: number; producerBlocked: boolean;
+  };
+  resources: { total: ResVec; avail: ResVec; units: [number[], number[], number[]]; names: string[] };   // units[r][i] = PID using unit i
   banker_state: { safe: boolean };
   ready: { pid: number; aiCost: number }[];
   memory: {
