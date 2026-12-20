@@ -41,6 +41,9 @@ schedulers make their unluckiest flight wait longest.
 
 ## Running the project
 
+Easiest: double-click `start.bat`. It builds what is missing, starts both parts and opens the browser.
+To stop, close the two windows it opened. By hand:
+
 ```
 cd core
 .\build.ps1                 # builds airport.exe (terminal) and server.exe (web)
